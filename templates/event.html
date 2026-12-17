@@ -1,0 +1,86 @@
+{% extends "base.html" %}
+
+{% block content %}
+
+<a href="/" class="back-link">← Вернуться к афише</a>
+
+<div class="event-details">
+
+    <div class="event-details-poster">
+        <span>КОНЦЕРТ</span>
+        <h2>{{ event.title }}</h2>
+    </div>
+
+    <div class="event-description">
+
+        <h2>Информация о мероприятии</h2>
+
+        <p><strong>Дата:</strong> {{ event.date }}</p>
+
+        <p><strong>Время:</strong> {{ event.time }}</p>
+
+        <p><strong>Место:</strong> {{ event.place }}</p>
+
+        <p><strong>Адрес:</strong> {{ event.address }}</p>
+
+        <h3>Описание</h3>
+
+        <p>{{ event.description }}</p>
+
+    </div>
+
+    <div class="participants-section">
+
+        <h2>
+            Участники ({{ event.attendees | length }})
+        </h2>
+
+        {% if event.attendees %}
+
+            <ul class="participants-list">
+
+                {% for attendee in event.attendees %}
+
+                    <li>{{ attendee }}</li>
+
+                {% endfor %}
+
+            </ul>
+
+        {% else %}
+
+            <p>Пока никто не записался.</p>
+
+        {% endif %}
+
+    </div>
+
+    <div class="telegram-section">
+
+        <h2>Общий чат мероприятия</h2>
+
+        <p>
+            Здесь участники могут общаться
+            и договариваться о встрече.
+        </p>
+
+        {% if event.telegram %}
+
+            <a href="{{ event.telegram }}"
+               target="_blank"
+               rel="noopener noreferrer"
+               class="telegram-link">
+                Открыть чат в Telegram
+            </a>
+
+        {% else %}
+
+            <p>Организатор пока не добавил Telegram-группу.</p>
+
+        {% endif %}
+
+    </div>
+
+</div>
+
+{% endblock %}
