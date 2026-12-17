@@ -22,6 +22,8 @@ class Base(DeclarativeBase):
 # python
 # >>> from app.database import engine
 # >>> with engine.connect() as connection: print(connection.exec_driver_sql("SELECT 1").scalar())
+#  python -c "import secrets; print(secrets.token_urlsafe(32))"
+# $env:SESSION_SECRET_KEY = "your_generated_secret_key_here"
 
 def get_db():
 

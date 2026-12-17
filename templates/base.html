@@ -19,6 +19,16 @@
         </button>
     </header>
 
+    <nav class="site-nav">
+        <a href="/">Главная</a>
+        <a href="/register">Регистрация</a>
+        <a href="/login">Войти</a>
+
+        <form action="/logout" method="post">
+            <button type="submit">Выйти</button>
+        </form>
+    </nav>
+
     <main>
         {% block content %}
 

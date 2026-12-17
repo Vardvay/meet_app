@@ -1,15 +1,175 @@
-from fastapi import FastAPI, Request, Depends, HTTPException
+from fastapi import FastAPI, Request, Depends, HTTPException, Form
 from fastapi.templating import Jinja2Templates
 from fastapi.staticfiles import StaticFiles
+from fastapi.responses import RedirectResponse
 from sqlalchemy.orm import Session
 from sqlalchemy import select, func
 from app.database import get_db
 from app.models import Event, Venue, Attendance, User
+from typing import Annotated
+from datetime import date, time
+import os
+from pwdlib import PasswordHash
+from starlette.middleware.sessions import SessionMiddleware
+
+SESSION_SECRET_KEY = os.environ.get("SESSION_SECRET_KEY")
+
+if not SESSION_SECRET_KEY:
+    raise RuntimeError("Не задан SESSION_SECRET_KEY")
+
+password_hash = PasswordHash.recommended()
 
 app = FastAPI()
 
+app.add_middleware(
+    SessionMiddleware,
+    secret_key=SESSION_SECRET_KEY,
+    max_age=60 * 60 * 24 * 7,
+    same_site="lax",
+    https_only=False
+)
+
 app.mount("/static", StaticFiles(directory="static"), name="static")
 templates = Jinja2Templates(directory="templates")
+
+def get_current_user(request: Request, db: Session = Depends(get_db)) -> User | None:
+
+    user_id = request.session.get("user_id")
+    if user_id is None:
+        return None
+    return db.get(User, user_id)
+
+# Страница регистрации
+@app.get("/register")
+def register_page(request: Request):
+
+    return templates.TemplateResponse(
+        request=request,
+        name="register.html",
+        context={"error": None}
+    )
+
+
+# Обработка регистрации
+@app.post("/register")
+def register(
+    request: Request,
+    username: Annotated[str, Form(min_length=3, max_length=50)],
+    email: Annotated[str, Form(min_length=5, max_length=100)],
+    password: Annotated[str, Form(min_length=8, max_length=128)],
+    password_repeat: Annotated[str, Form(min_length=8, max_length=128)],
+    db: Session = Depends(get_db)
+):
+    username = username.strip()
+    email = email.strip().lower()
+
+    if not username:
+        return templates.TemplateResponse(
+            request=request,
+            name="register.html",
+            context={"error": "Введите имя пользователя"},
+            status_code=400
+        )
+
+    if "@" not in email or "." not in email.rsplit("@", 1)[-1]:
+        return templates.TemplateResponse(
+            request=request,
+            name="register.html",
+            context={"error": "Введите корректную почту"},
+            status_code=400
+        )
+
+    if password != password_repeat:
+        return templates.TemplateResponse(
+            request=request,
+            name="register.html",
+            context={"error": "Пароли не совпадают"}
+        )
+
+    existing_user = db.scalar(
+        select(User).where(User.username == username)
+    )
+
+    if existing_user is not None:
+        return templates.TemplateResponse(
+            request=request,
+            name="register.html",
+            context={"error": "Это имя пользователя уже занято"},
+            status_code=400
+        )
+
+    existing_email = db.scalar(
+        select(User).where(User.email == email)
+    )
+
+    if existing_email is not None:
+        return templates.TemplateResponse(
+            request=request,
+            name="register.html",
+            context={"error": "Эта почта уже зарегистрирована"},
+            status_code=400
+        )
+
+    new_user = User(
+        username=username,
+        email=email,
+        password_hash=password_hash.hash(password),
+        role="user"
+    )
+
+    db.add(new_user)
+    db.commit()
+
+    request.session.clear()
+    request.session["user_id"] = new_user.id
+
+    return RedirectResponse("/", status_code=303)
+
+@app.get("/login")
+def login_page(request: Request):
+
+    return templates.TemplateResponse(
+        request=request,
+        name="login.html",
+        context={"error": None}
+    )
+
+
+@app.post("/login")
+def login(
+    request: Request,
+    username: Annotated[str, Form()],
+    password: Annotated[str, Form()],
+    db: Session = Depends(get_db)
+):
+    username = username.strip()
+    user = db.scalar(select(User).where(User.username == username))
+
+    password_is_correct = False
+
+    if user is not None and user.password_hash.startswith("$argon2"):
+        password_is_correct = password_hash.verify(password, user.password_hash)
+
+    if not password_is_correct:
+        return templates.TemplateResponse(
+            request=request,
+            name="login.html",
+            context={"error": "Неверное имя пользователя или пароль"},
+            status_code=400
+        )
+
+    request.session.clear()
+    request.session["user_id"] = user.id
+
+    return RedirectResponse("/", status_code=303)
+
+@app.post("/logout")
+def logout(request: Request):
+
+    request.session.clear()
+
+    return RedirectResponse("/", status_code=303)
+
 
 @app.get("/")
 def home(request: Request, db: Session = Depends(get_db)):
@@ -35,6 +195,167 @@ def home(request: Request, db: Session = Depends(get_db)):
         name="index.html",
         context={"events": event_list}
     )
+
+
+@app.get("/events/new")
+def new_event_page(
+    request: Request,
+    current_user: User | None = Depends(get_current_user)
+):
+    if current_user is None:
+        return RedirectResponse("/login", status_code=303)
+
+    return templates.TemplateResponse(
+        request=request,
+        name="event_form.html",
+        context={}
+    )
+
+
+@app.post("/events/new")
+def create_event(
+    
+    title: Annotated[str, Form(min_length=3, max_length=150)],
+    description: Annotated[str, Form(min_length=10)],
+    event_date: Annotated[date, Form()],
+    event_time: Annotated[time, Form()],
+    venue_name: Annotated[str, Form(min_length=2, max_length=100)],
+    venue_address: Annotated[str, Form(min_length=3, max_length=255)],
+    telegram_url: Annotated[str | None, Form()] = None,
+
+    db: Session = Depends(get_db),
+    current_user: User | None = Depends(get_current_user)
+):
+
+    title = title.strip()
+    description = description.strip()
+    venue_name = venue_name.strip()
+    venue_address = venue_address.strip()
+
+    if not title or not description:
+        raise HTTPException(status_code=422, detail="Название и описание обязательны")
+
+    if not venue_name or not venue_address:
+        raise HTTPException(422, "Заполните название места и адрес")
+
+    if event_date < date.today():
+        raise HTTPException(status_code=422, detail="Дата мероприятия не может быть в прошлом")
+
+    if telegram_url:
+        telegram_url = telegram_url.strip()
+
+        if telegram_url and not telegram_url.startswith(("https://t.me/", "https://telegram.me/")):
+            raise HTTPException(status_code=422, detail="Укажите корректную ссылку Telegram")
+
+
+    new_venue = Venue(
+        name=venue_name,
+        address=venue_address
+    )
+
+    db.add(new_venue)
+    db.flush()
+
+    new_event = Event(
+        title=title,
+        description=description,
+        event_date=event_date,
+        event_time=event_time,
+        creator_id=current_user.id,
+        venue_id=new_venue.id,
+        telegram_url=telegram_url or None
+    )
+
+    db.add(new_event)
+    db.commit()
+
+    return RedirectResponse(url="/", status_code=303)
+
+
+@app.get("/events/{event_id}/edit")
+def edit_event_page(
+    request: Request,
+    event_id: int,
+    db: Session = Depends(get_db)
+):
+    event = db.get(Event, event_id)
+
+    if event is None:
+        raise HTTPException(404, "Мероприятие не найдено")
+
+    venue = db.get(Venue, event.venue_id)
+
+    if venue is None:
+        raise HTTPException(404, "Место проведения не найдено")
+
+    event_data = {
+        "id": event.id,
+        "title": event.title,
+        "description": event.description,
+        "event_date": event.event_date.isoformat(),
+        "event_time": event.event_time.strftime("%H:%M"),
+        "venue_name": venue.name,
+        "venue_address": venue.address,
+        "telegram_url": event.telegram_url
+    }
+
+    return templates.TemplateResponse(
+        request=request,
+        name="event_edit.html",
+        context={"event": event_data}
+    )
+
+
+@app.post("/events/{event_id}/edit")
+def update_event(
+    event_id: int,
+    title: Annotated[str, Form(min_length=3, max_length=150)],
+    description: Annotated[str, Form(min_length=10)],
+    event_date: Annotated[date, Form()],
+    event_time: Annotated[time, Form()],
+    venue_name: Annotated[str, Form(min_length=2, max_length=100)],
+    venue_address: Annotated[str, Form(min_length=3, max_length=255)],
+    telegram_url: Annotated[str | None, Form()] = None,
+    db: Session = Depends(get_db)
+):
+    event = db.get(Event, event_id)
+
+    if event is None:
+        raise HTTPException(404, "Мероприятие не найдено")
+
+    venue = db.get(Venue, event.venue_id)
+
+    if venue is None:
+        raise HTTPException(404, "Место проведения не найдено")
+
+    title = title.strip()
+    description = description.strip()
+    venue_name = venue_name.strip()
+    venue_address = venue_address.strip()
+
+    if not title or not description:
+        raise HTTPException(422, "Заполните название и описание")
+
+    if not venue_name or not venue_address:
+        raise HTTPException(422, "Заполните название места и адрес")
+
+    if telegram_url:
+        telegram_url = telegram_url.strip()
+
+        if telegram_url and not telegram_url.startswith(("https://t.me/", "https://telegram.me/")):
+            raise HTTPException(422, "Укажите корректную ссылку Telegram")
+
+    event.title = title
+    event.description = description
+    event.event_date = event_date
+    event.event_time = event_time
+    event.telegram_url = telegram_url or None
+    venue.name = venue_name
+    venue.address = venue_address
+
+    db.commit()
+
+    return RedirectResponse(url=f"/events/{event_id}",status_code=303)
 
 
 @app.get("/events/{event_id}")

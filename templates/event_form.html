@@ -1,0 +1,77 @@
+{% extends "base.html" %}
+
+{% block content %}
+
+<h2>Добавить мероприятие</h2>
+
+<form action="/events/new" method="post" class="event-form">
+
+    <label for="title">Название концерта</label>
+    <input
+        type="text"
+        id="title"
+        name="title"
+        minlength="3"
+        maxlength="150"
+        required
+    >
+
+    <label for="description">Описание</label>
+    <textarea
+        id="description"
+        name="description"
+        minlength="10"
+        required
+    ></textarea>
+
+    <label for="event_date">Дата проведения</label>
+    <input
+        type="date"
+        id="event_date"
+        name="event_date"
+        required
+    >
+
+    <label for="event_time">Время проведения</label>
+    <input
+        type="time"
+        id="event_time"
+        name="event_time"
+        required
+    >
+
+    <label for="venue_name">Название места</label>
+    <input
+        type="text"
+        id="venue_name"
+        name="venue_name"
+        required
+        minlength="2"
+        maxlength="100"
+    >
+
+    <label for="venue_address">Адрес</label>
+    <input
+        type="text"
+        id="venue_address"
+        name="venue_address"
+        required
+        minlength="3"
+        maxlength="255"
+    >
+
+    <label for="telegram_url">Ссылка на Telegram-группу</label>
+    <input
+        type="url"
+        id="telegram_url"
+        name="telegram_url"
+        placeholder="https://t.me/example"
+    >
+
+    <button type="submit">Создать мероприятие</button>
+
+</form>
+
+<a href="/">Вернуться к афише</a>
+
+{% endblock %}
