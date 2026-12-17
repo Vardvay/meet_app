@@ -17,3 +17,8 @@ SessionLocal = sessionmaker(
 
 class Base(DeclarativeBase):
     pass
+
+#  $env:DATABASE_URL = "postgresql+psycopg://postgres:password@localhost:5432/db"
+# python
+# >>> from app.database import engine
+# >>> with engine.connect() as connection: print(connection.exec_driver_sql("SELECT 1").scalar())
