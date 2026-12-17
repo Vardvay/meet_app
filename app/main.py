@@ -1,67 +1,70 @@
-from fastapi import FastAPI, Request, HTTPException
+from fastapi import FastAPI, Request, Depends, HTTPException
 from fastapi.templating import Jinja2Templates
 from fastapi.staticfiles import StaticFiles
+from sqlalchemy.orm import Session
+from sqlalchemy import select, func
+from app.database import get_db
+from app.models import Event, Venue, Attendance, User
 
 app = FastAPI()
 
 app.mount("/static", StaticFiles(directory="static"), name="static")
-
 templates = Jinja2Templates(directory="templates")
 
-events = [
-    {
-        "id": 1,
-        "title": "Вечер живой музыки",
-        "date": "20 января 2027",
-        "time": "19:00",
-        "place": "Клуб Сцена",
-        "address": "ул. Музыкальная, 10",
-        "description": "Большой вечер живой музыки. Вас ждут выступления местных исполнителей, хорошая атмосфера и новые знакомства.",
-        "telegram": None,
-        "attendees": ["Алексей", "Мария", "Иван"]
-    },
-    {
-        "id": 2,
-        "title": "Большой рок-концерт",
-        "date": "25 января 2027",
-        "time": "20:00",
-        "place": "Концертный зал",
-        "address": "ул. Центральная, 5",
-        "description": "Концерт рок-групп с живым звуком и интересной программой.",
-        "telegram": None,
-        "attendees": ["Дмитрий", "Анна", "Сергей", "Елена"]
-    }
-]
-
-
 @app.get("/")
-def home(request: Request):
+def home(request: Request, db: Session = Depends(get_db)):
+
+    events = db.scalars(select(Event).order_by(Event.event_date, Event.event_time)).all()
+
+    event_list = []
+
+    for event in events:
+        venue = db.get(Venue, event.venue_id)
+        attendees_count = db.scalar(select(func.count(Attendance.id)).where(Attendance.event_id == event.id))
+
+        event_list.append({
+            "id": event.id,
+            "title": event.title,
+            "date": event.event_date.strftime("%d.%m.%Y"),
+            "place": venue.name,
+            "attendees_count": attendees_count
+        })
 
     return templates.TemplateResponse(
         request=request,
         name="index.html",
-        context={"events": events}
+        context={"events": event_list}
     )
 
 
 @app.get("/events/{event_id}")
-def event_detail(request: Request, event_id: int):
+def event_detail(request: Request, event_id: int, db: Session = Depends(get_db)):
 
-    event = None
-
-    for item in events:
-        if item["id"] == event_id:
-            event = item
-            break
-
+    event = db.get(Event, event_id)
     if event is None:
-        raise HTTPException(
-            status_code=404,
-            detail="Мероприятие не найдено"
-        )
+        raise HTTPException(status_code=404, detail="Мероприятие не найдено")
 
-    return templates.TemplateResponse(
-        request=request,
-        name="event.html",
-        context={"event": event}
-    )
+    venue = db.get(Venue, event.venue_id)
+
+    attendance_records = db.scalars(select(Attendance).where(Attendance.event_id == event.id)).all()
+
+    attendees = []
+    for attendance in attendance_records:
+
+        user = db.get(User, attendance.user_id)
+        if user is not None:
+            attendees.append(user.username)
+
+    event_data = {
+        "id": event.id,
+        "title": event.title,
+        "date": event.event_date.strftime("%d.%m.%Y"),
+        "time": event.event_time.strftime("%H:%M"),
+        "place": venue.name,
+        "address": venue.address,
+        "description": event.description,
+        "telegram": event.telegram_url,
+        "attendees": attendees
+    }
+
+    return templates.TemplateResponse(request=request, name="event.html", context={"event": event_data})

@@ -22,3 +22,13 @@ class Base(DeclarativeBase):
 # python
 # >>> from app.database import engine
 # >>> with engine.connect() as connection: print(connection.exec_driver_sql("SELECT 1").scalar())
+
+def get_db():
+
+    db = SessionLocal()
+
+    try:
+        yield db
+
+    finally:
+        db.close()
