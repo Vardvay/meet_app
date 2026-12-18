@@ -1,4 +1,4 @@
-from fastapi import FastAPI, Request, Depends, HTTPException, Form
+from fastapi import FastAPI, Request, Depends, HTTPException, Form, File, UploadFile
 from fastapi.templating import Jinja2Templates
 from fastapi.staticfiles import StaticFiles
 from fastapi.responses import RedirectResponse
@@ -11,6 +11,7 @@ from datetime import date, time
 import os
 from pwdlib import PasswordHash
 from starlette.middleware.sessions import SessionMiddleware
+import csv
 
 SESSION_SECRET_KEY = os.environ.get("SESSION_SECRET_KEY")
 
@@ -167,7 +168,8 @@ def logout(request: Request):
 
 
 @app.get("/")
-def home(request: Request, db: Session = Depends(get_db)):
+def home(request: Request, db: Session = Depends(get_db),
+    current_user: User | None = Depends(get_current_user)):
 
     events = db.scalars(select(Event).order_by(Event.event_date, Event.event_time)).all()
 
@@ -188,7 +190,7 @@ def home(request: Request, db: Session = Depends(get_db)):
     return templates.TemplateResponse(
         request=request,
         name="index.html",
-        context={"events": event_list}
+        context={"events": event_list, "current_user": current_user, "imported_count": request.query_params.get("imported")}
     )
 
 
@@ -496,3 +498,96 @@ def cancel_attendance(
             attendees.append(user.username)
 
     return {"attendees": attendees,"count": len(attendees)}
+
+@app.post("/events/upload")
+async def upload_events(
+    file: UploadFile = File(...),
+    db: Session = Depends(get_db),
+    current_user: User | None = Depends(get_current_user)
+):
+
+    if current_user is None:
+        return RedirectResponse("/login", status_code=303)
+
+    if not file.filename.endswith(".csv"):
+        raise HTTPException(400, "Нужен CSV-файл")
+
+    content = await file.read()
+    await file.close()
+
+    if len(content) > 2_000_000:
+        raise HTTPException(400, "Файл слишком большой")
+
+    try:
+        text = content.decode("utf-8-sig")
+    except UnicodeDecodeError:
+        raise HTTPException(400, "Неверная кодировка файла")
+
+    reader = csv.DictReader(text.splitlines())
+
+    count = 0
+
+    try:
+        for row in reader:
+
+            title = (row.get("title") or "").strip()
+            description = (row.get("description") or "").strip()
+            venue_name = (row.get("venue_name") or "").strip()
+            venue_address = (row.get("venue_address") or "").strip()
+
+            if not all([title, description, venue_name, venue_address]):
+                raise ValueError("Заполните обязательные поля")
+
+            if len(title) < 3 or len(title) > 150:
+                raise ValueError("Неправильная длина названия")
+
+            if len(description) < 10:
+                raise ValueError("Описание слишком короткое")
+
+            event_date = date.fromisoformat(row["event_date"])
+            event_time = time.fromisoformat(row["event_time"])
+
+            if event_date < date.today():
+                raise ValueError("Дата мероприятия уже прошла")
+
+            telegram_url = (row.get("telegram_url") or "").strip()
+
+            if telegram_url and not telegram_url.startswith(
+                ("https://t.me/", "https://telegram.me/")
+            ):
+                raise ValueError("Неправильная ссылка Telegram")
+
+            venue = Venue(
+                name=venue_name,
+                address=venue_address
+            )
+
+            db.add(venue)
+            db.flush()
+
+            event = Event(
+                title=title,
+                description=description,
+                event_date=event_date,
+                event_time=event_time,
+                creator_id=current_user.id,
+                venue_id=venue.id,
+                telegram_url=telegram_url or None
+            )
+
+            db.add(event)
+            count += 1
+
+        if count == 0:
+            raise ValueError("В файле нет мероприятий")
+
+        db.commit()
+
+    except (ValueError, KeyError) as error:
+        db.rollback()
+        raise HTTPException(400, f"Ошибка в CSV: {error}")
+
+    return RedirectResponse(
+        url=f"/?imported={count}",
+        status_code=303
+    )
