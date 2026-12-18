@@ -15,45 +15,18 @@
     + Добавить мероприятие
 </a>
 
+{% if current_user and current_user.role == "admin" %}
 <div class="upload-section">
-
-    <h3>Загрузка мероприятий из файла</h3>
-
-    {% if current_user %}
-
-        <form action="/events/upload" method="post"
-              enctype="multipart/form-data">
-
-            <input
-                type="file"
-                name="file"
-                accept=".csv"
-                required
-            >
-
-            <button type="submit">
-                Загрузить CSV
-            </button>
-
-        </form>
-
-    {% else %}
-
-        <p>
-            <a href="/login">Войдите в аккаунт</a>,
-            чтобы загружать мероприятия.
-        </p>
-
-    {% endif %}
-
+    <h3>Загрузка мероприятий из CSV</h3>
+    <form action="/events/upload" method="post" enctype="multipart/form-data">
+        <input type="file" name="file" accept=".csv" required>
+        <button type="submit">Загрузить CSV</button>
+    </form>
     {% if imported_count %}
-        <p>
-            Успешно добавлено мероприятий:
-            {{ imported_count }}
-        </p>
+        <p class="success">Добавлено мероприятий: {{ imported_count }}</p>
     {% endif %}
-
 </div>
+{% endif %}
 
 <div class="events-list">
 

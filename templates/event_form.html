@@ -1,77 +1,120 @@
+
 {% extends "base.html" %}
 
 {% block content %}
 
-<h2>Добавить мероприятие</h2>
+<div class="event-edit-page">
 
-<form action="/events/new" method="post" class="event-form">
+    <div class="event-form">
 
-    <label for="title">Название концерта</label>
-    <input
-        type="text"
-        id="title"
-        name="title"
-        minlength="3"
-        maxlength="150"
-        required
-    >
+        <div class="form-header">
+            <p class="form-subtitle">УПРАВЛЕНИЕ АФИШЕЙ</p>
+            <h1>{{ "Редактирование мероприятия" if event else "Добавить мероприятие" }}</h1>
+            <p>Заполните данные о концерте.</p>
+        </div>
 
-    <label for="description">Описание</label>
-    <textarea
-        id="description"
-        name="description"
-        minlength="10"
-        required
-    ></textarea>
+        <form method="post">
 
-    <label for="event_date">Дата проведения</label>
-    <input
-        type="date"
-        id="event_date"
-        name="event_date"
-        required
-    >
+            <div class="form-field form-full">
+                <label for="title">Название мероприятия</label>
+                <input
+                    type="text"
+                    id="title"
+                    name="title"
+                    value="{{ event.title }}"
+                    minlength="3"
+                    maxlength="150"
+                    required
+                >
+            </div>
 
-    <label for="event_time">Время проведения</label>
-    <input
-        type="time"
-        id="event_time"
-        name="event_time"
-        required
-    >
+            <div class="form-field form-full">
+                <label for="description">Описание</label>
+                <textarea
+                    id="description"
+                    name="description"
+                    rows="5"
+                    minlength="10" maxlength="10000"
+                    required
+                >{{ event.description }}</textarea>
+            </div>
 
-    <label for="venue_name">Название места</label>
-    <input
-        type="text"
-        id="venue_name"
-        name="venue_name"
-        required
-        minlength="2"
-        maxlength="100"
-    >
+            <div class="form-field">
+                <label for="event_date">Дата</label>
+                <input
+                    type="date"
+                    id="event_date"
+                    name="event_date"
+                    value="{{ event.event_date }}"
+                    required
+                >
+            </div>
 
-    <label for="venue_address">Адрес</label>
-    <input
-        type="text"
-        id="venue_address"
-        name="venue_address"
-        required
-        minlength="3"
-        maxlength="255"
-    >
+            <div class="form-field">
+                <label for="event_time">Время</label>
+                <input
+                    type="time"
+                    id="event_time"
+                    name="event_time"
+                    value="{{ event.event_time }}"
+                    required
+                >
+            </div>
 
-    <label for="telegram_url">Ссылка на Telegram-группу</label>
-    <input
-        type="url"
-        id="telegram_url"
-        name="telegram_url"
-        placeholder="https://t.me/example"
-    >
+            <div class="form-field">
+                <label for="venue_name">Название места</label>
+                <input
+                    type="text"
+                    id="venue_name"
+                    name="venue_name"
+                    value="{{ event.venue_name }}"
+                    minlength="2"
+                    maxlength="100"
+                    required
+                >
+            </div>
 
-    <button type="submit">Создать мероприятие</button>
+            <div class="form-field">
+                <label for="venue_address">Адрес</label>
+                <input
+                    type="text"
+                    id="venue_address"
+                    name="venue_address"
+                    value="{{ event.venue_address }}"
+                    minlength="3"
+                    maxlength="255"
+                    required
+                >
+            </div>
 
-</form>
+            <div class="form-field form-full">
+                <label for="telegram_url">Ссылка на Telegram</label>
+                <input
+                    type="url" maxlength="255"
+                    id="telegram_url"
+                    name="telegram_url"
+                    value="{{ event.telegram_url or '' }}"
+                    placeholder="https://t.me/..."
+                >
+            </div>
 
-<a href="/">Вернуться к афише</a>
+            <div class="form-actions form-full">
+                <a
+                    href="{{ '/events/' ~ event.id if event else '/' }}"
+                    class="cancel-button"
+                >
+                    Отмена
+                </a>
+
+                <button type="submit">
+                    {{ "Сохранить изменения" if event else "Создать мероприятие" }}
+                </button>
+            </div>
+
+        </form>
+
+    </div>
+
+</div>
 
 {% endblock %}

@@ -1,0 +1,9 @@
+fastapi>=0.115
+uvicorn
+SQLAlchemy>=2.0
+psycopg[binary]
+pwdlib[argon2]
+itsdangerous
+python-multipart
+Jinja2
+pytest

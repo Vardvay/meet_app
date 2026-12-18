@@ -3,6 +3,7 @@
 
 <head>
     <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
     <title>Место встречи?</title>
 
     <link rel="stylesheet" href="/static/style.css">
@@ -21,12 +22,15 @@
 
     <nav class="site-nav">
         <a href="/">Главная</a>
+        {% if not request.session.get("user_id") %}
         <a href="/register">Регистрация</a>
         <a href="/login">Войти</a>
 
+        {% else %}
         <form action="/logout" method="post">
             <button type="submit">Выйти</button>
         </form>
+        {% endif %}
     </nav>
 
     <main>

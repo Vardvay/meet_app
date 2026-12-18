@@ -15,6 +15,10 @@
                 Редактировать
             </a>
 
+            <form action="/events/{{ event.id }}/delete" method="post"
+                  onsubmit="return confirm('Удалить мероприятие?')">
+                <button type="submit">Удалить</button>
+            </form>
         {% endif %}
     </div>
 
@@ -22,13 +26,12 @@
 
         <h2>Информация о мероприятии</h2>
 
-        <p><strong>Дата:</strong> {{ event.date }}</p>
-
-        <p><strong>Время:</strong> {{ event.time }}</p>
-
-        <p><strong>Место:</strong> {{ event.place }}</p>
-
-        <p><strong>Адрес:</strong> {{ event.address }}</p>
+        <table>
+            <tr><th>Дата</th><td>{{ event.date }}</td></tr>
+            <tr><th>Время</th><td>{{ event.time }}</td></tr>
+            <tr><th>Место</th><td>{{ event.place }}</td></tr>
+            <tr><th>Адрес</th><td>{{ event.address }}</td></tr>
+        </table>
 
         <h3>Описание</h3>
 

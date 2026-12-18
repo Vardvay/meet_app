@@ -67,6 +67,7 @@ if (attendButton) {
 
             document.querySelector("#participants-empty").hidden = data.count > 0;
 
+            message.className = "success";
             if (action === "attend") {
 
                 attendButton.textContent = "Не пойду";
@@ -84,6 +85,7 @@ if (attendButton) {
             }
 
         } catch (error) {
+            message.className = "auth-error";
 
             message.textContent = error.message || "Произошла ошибка.";
 

@@ -541,34 +541,6 @@ body.dark-theme #theme-toggle:hover {
 }
 
 
-.event-form {
-    display: flex;
-    flex-direction: column;
-    gap: 12px;
-    margin: 20px 0;
-}
-
-.event-form label {
-    color: #edf2ef;
-}
-
-.event-form input,
-.event-form textarea,
-.event-form select {
-    width: 100%;
-    padding: 11px;
-    border: 1px solid #b8c8bc;
-    border-radius: 7px;
-    font: inherit;
-    background: white;
-    color: #202720;
-}
-
-.event-form textarea {
-    min-height: 120px;
-    resize: vertical;
-}
-
 body.dark-theme .event-form label {
     color: #c1dec9;
 }
@@ -623,6 +595,7 @@ body.dark-theme .event-form select {
 }
 
 .form-field {
+    min-width: 0;
     display: flex;
     flex-direction: column;
     gap: 8px;
@@ -848,4 +821,53 @@ body.dark-theme .event-form select {
     border: 1px solid #aebbb5;
     border-radius: 8px;
     cursor: pointer;
+}
+.event-description table {
+    width: 100%;
+    border: 1px solid #879891;
+    border-radius: 12px;
+    border-spacing: 0;
+    text-align: left;
+}
+
+.event-description th, .event-description td {
+    padding: 12px;
+    overflow-wrap: anywhere;
+}
+
+.event-description tr + tr > * {
+    border-top: 1px solid #879891;
+}
+
+.upload-section, .event-details-poster form {
+    margin-top: 16px;
+}
+
+.upload-section form {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 12px;
+}
+
+.upload-section input {
+    max-width: 100%;
+}
+
+body p.success, body.dark-theme p.success {
+    background: #d7eee3;
+    color: #104431;
+    padding: 12px;
+    border-radius: 8px;
+}
+
+body p.auth-error, body.dark-theme p.auth-error {
+    background: #ffe3e3;
+    color: #802626;
+    padding: 12px;
+    border-radius: 8px;
+}
+
+p:empty {
+    display: none;
 }
