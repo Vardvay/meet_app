@@ -39,7 +39,7 @@ def get_current_user(request: Request, db: Session = Depends(get_db)) -> User | 
         return None
     return db.get(User, user_id)
 
-# Страница регистрации
+
 @app.get("/register")
 def register_page(request: Request):
 
@@ -50,7 +50,6 @@ def register_page(request: Request):
     )
 
 
-# Обработка регистрации
 @app.post("/register")
 def register(
     request: Request,
@@ -86,9 +85,7 @@ def register(
             context={"error": "Пароли не совпадают"}
         )
 
-    existing_user = db.scalar(
-        select(User).where(User.username == username)
-    )
+    existing_user = db.scalar(select(User).where(User.username == username))
 
     if existing_user is not None:
         return templates.TemplateResponse(
@@ -98,9 +95,7 @@ def register(
             status_code=400
         )
 
-    existing_email = db.scalar(
-        select(User).where(User.email == email)
-    )
+    existing_email = db.scalar(select(User).where(User.email == email))
 
     if existing_email is not None:
         return templates.TemplateResponse(
@@ -276,13 +271,23 @@ def create_event(
 def edit_event_page(
     request: Request,
     event_id: int,
-    db: Session = Depends(get_db)
+    db: Session = Depends(get_db),
+    current_user: User | None = Depends(get_current_user)
 ):
     event = db.get(Event, event_id)
 
     if event is None:
         raise HTTPException(404, "Мероприятие не найдено")
 
+    if current_user is None:
+        return RedirectResponse("/login", status_code=303)
+
+    if event.creator_id != current_user.id:
+        raise HTTPException(
+            status_code=403,
+            detail="Вы не являетесь создателем этого мероприятия"
+        )
+    
     venue = db.get(Venue, event.venue_id)
 
     if venue is None:
@@ -316,12 +321,22 @@ def update_event(
     venue_name: Annotated[str, Form(min_length=2, max_length=100)],
     venue_address: Annotated[str, Form(min_length=3, max_length=255)],
     telegram_url: Annotated[str | None, Form()] = None,
-    db: Session = Depends(get_db)
+    db: Session = Depends(get_db),
+    current_user: User | None = Depends(get_current_user)
 ):
     event = db.get(Event, event_id)
 
     if event is None:
         raise HTTPException(404, "Мероприятие не найдено")
+
+    if current_user is None:
+        return RedirectResponse("/login", status_code=303)
+
+    if event.creator_id != current_user.id:
+        raise HTTPException(
+            status_code=403,
+            detail="Вы не являетесь создателем этого мероприятия"
+        )
 
     venue = db.get(Venue, event.venue_id)
 
@@ -359,7 +374,12 @@ def update_event(
 
 
 @app.get("/events/{event_id}")
-def event_detail(request: Request, event_id: int, db: Session = Depends(get_db)):
+def event_detail(
+    request: Request,
+    event_id: int,
+    db: Session = Depends(get_db),
+    current_user: User | None = Depends(get_current_user)
+):
 
     event = db.get(Event, event_id)
     if event is None:
@@ -370,7 +390,12 @@ def event_detail(request: Request, event_id: int, db: Session = Depends(get_db))
     attendance_records = db.scalars(select(Attendance).where(Attendance.event_id == event.id)).all()
 
     attendees = []
+    is_attending = False
     for attendance in attendance_records:
+
+        if current_user is not None:
+            if attendance.user_id == current_user.id:
+                is_attending = True
 
         user = db.get(User, attendance.user_id)
         if user is not None:
@@ -385,7 +410,89 @@ def event_detail(request: Request, event_id: int, db: Session = Depends(get_db))
         "address": venue.address,
         "description": event.description,
         "telegram": event.telegram_url,
-        "attendees": attendees
+        "attendees": attendees,
+        "is_attending": is_attending,
+        "creator_id": event.creator_id
     }
 
-    return templates.TemplateResponse(request=request, name="event.html", context={"event": event_data})
+    return templates.TemplateResponse(request=request, name="event.html", context={"event": event_data, "current_user": current_user})
+
+
+@app.post("/events/{event_id}/attend")
+def attend_event(
+    event_id: int,
+    db: Session = Depends(get_db),
+    current_user: User | None = Depends(get_current_user)
+):
+
+    if current_user is None:
+        raise HTTPException(
+            status_code=401,
+            detail="Сначала войдите в аккаунт"
+        )
+
+    event = db.get(Event, event_id)
+
+    if event is None:
+        raise HTTPException(
+            status_code=404,
+            detail="Мероприятие не найдено"
+        )
+
+    existing = db.scalar(select(Attendance).where(Attendance.user_id == current_user.id, Attendance.event_id == event_id))
+
+    if existing is None:
+
+        new_attendance = Attendance(
+            user_id=current_user.id,
+            event_id=event_id
+        )
+
+        db.add(new_attendance)
+        db.commit()
+
+    attendance_records = db.scalars(select(Attendance).where(Attendance.event_id == event_id)).all()
+
+    attendees = []
+
+    for attendance in attendance_records:
+        user = db.get(User, attendance.user_id)
+
+        if user is not None:
+            attendees.append(user.username)
+
+    return {"attendees": attendees,"count": len(attendees)}
+
+
+@app.post("/events/{event_id}/cancel-attendance")
+def cancel_attendance(
+    event_id: int,
+    db: Session = Depends(get_db),
+    current_user: User | None = Depends(get_current_user)
+):
+
+    if current_user is None:
+        raise HTTPException(401, "Сначала войдите в аккаунт")
+
+    event = db.get(Event, event_id)
+
+    if event is None:
+        raise HTTPException(404, "Мероприятие не найдено")
+
+    attendance = db.scalar(select(Attendance).where(Attendance.user_id == current_user.id,Attendance.event_id == event_id))
+
+    if attendance is not None:
+        db.delete(attendance)
+        db.commit()
+
+    attendance_records = db.scalars(select(Attendance).where(Attendance.event_id == event_id)).all()
+
+    attendees = []
+
+    for record in attendance_records:
+        user = db.get(User, record.user_id)
+
+        if user is not None:
+            attendees.append(user.username)
+
+    return {"attendees": attendees,"count": len(attendees)}

@@ -162,6 +162,7 @@ button:hover {
     display: inline-block;
     margin-top: auto;
     padding: 11px 16px;
+    margin-bottom: 10px;
 
     background: linear-gradient(
         135deg,
@@ -548,8 +549,7 @@ body.dark-theme #theme-toggle:hover {
 }
 
 .event-form label {
-    font-weight: bold;
-    color: #17432f;
+    color: #edf2ef;
 }
 
 .event-form input,

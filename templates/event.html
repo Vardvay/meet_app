@@ -9,7 +9,13 @@
     <div class="event-details-poster">
         <span>КОНЦЕРТ</span>
         <h2>{{ event.title }}</h2>
-        <a href="/events/{{ event.id }}/edit" class="details-button">Редактировать</a>
+        {% if current_user and current_user.id == event.creator_id %}
+
+            <a href="/events/{{ event.id }}/edit" class="details-button">
+                Редактировать
+            </a>
+
+        {% endif %}
     </div>
 
     <div class="event-description">
@@ -30,29 +36,52 @@
 
     </div>
 
+    
     <div class="participants-section">
 
-        <h2>
-            Участники ({{ event.attendees | length }})
-        </h2>
+        {% if current_user %}
 
-        {% if event.attendees %}
-
-            <ul class="participants-list">
-
-                {% for attendee in event.attendees %}
-
-                    <li>{{ attendee }}</li>
-
-                {% endfor %}
-
-            </ul>
+            <button
+                type="button"
+                id="attend-button"
+                data-event-id="{{ event.id }}"
+                data-action="{% if event.is_attending %}cancel{% else %}attend{% endif %}"
+            >
+                {% if event.is_attending %}
+                    Не пойду
+                {% else %}
+                    Я пойду
+                {% endif %}
+            </button>
 
         {% else %}
 
-            <p>Пока никто не записался.</p>
+            <p>
+                <a href="/login">Войдите в аккаунт</a>,
+                чтобы записаться на мероприятие.
+            </p>
 
         {% endif %}
+
+        <p id="attendance-message" aria-live="polite"></p>
+
+        <h2>
+            Участники (<span id="attendees-count">{{ event.attendees | length }}</span>)
+        </h2>
+
+        <p id="participants-empty"
+        {% if event.attendees %}hidden{% endif %}>
+            Пока никто не записался.
+        </p>
+
+        <ul class="participants-list" id="participants-list"
+            {% if not event.attendees %}hidden{% endif %}>
+
+            {% for attendee in event.attendees %}
+                <li>{{ attendee }}</li>
+            {% endfor %}
+
+        </ul>
 
     </div>
 
